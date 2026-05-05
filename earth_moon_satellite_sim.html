@@ -1,0 +1,1762 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Earth-Moon-Satellite Rotating Frame</title>
+  <style>
+    :root {
+      --bg0: #07111f;
+      --bg1: #10253c;
+      --panel: rgba(9, 19, 31, 0.84);
+      --line: rgba(167, 207, 255, 0.18);
+      --text: #ecf6ff;
+      --muted: #9bb5cf;
+      --earth: #57a8ff;
+      --moon: #cfd7e3;
+      --sat: #ffd166;
+      --trail: rgba(255, 209, 102, 0.42);
+      --accent: #7af0c0;
+      --sidebar-width: 360px;
+      --left-view-width: 50%;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(48, 99, 163, 0.35), transparent 28%),
+        radial-gradient(circle at 80% 15%, rgba(70, 120, 176, 0.2), transparent 22%),
+        linear-gradient(160deg, var(--bg0), var(--bg1));
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      height: calc(100vh - 40px);
+      margin: 0 auto;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, var(--sidebar-width)) 6px minmax(0, 1fr);
+      column-gap: 6px;
+      align-items: stretch;
+      height: 100%;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
+    }
+
+    .hud {
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 20px;
+    }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.6rem);
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle,
+    .stats,
+    .controls {
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.45;
+    }
+
+    .stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stats strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+
+    .control-card {
+      border: 1px solid rgba(167, 207, 255, 0.14);
+      border-radius: 16px;
+      padding: 12px 12px 10px;
+      background: rgba(255, 255, 255, 0.03);
+      display: grid;
+      gap: 10px;
+    }
+
+    .control-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .control-label {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.96rem;
+    }
+
+    .control-value {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.95rem;
+    }
+
+    .control-card input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .slider-range-row {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr) 72px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .value-entry {
+      width: 100%;
+      border: 1px solid rgba(167, 207, 255, 0.18);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      padding: 8px 10px;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .value-entry:focus {
+      outline: 1px solid rgba(122, 240, 192, 0.55);
+      border-color: rgba(122, 240, 192, 0.55);
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      background: rgba(122, 240, 192, 0.14);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      background: rgba(122, 240, 192, 0.22);
+    }
+
+    .views {
+      display: grid;
+      grid-template-columns: minmax(260px, var(--left-view-width)) 6px minmax(260px, 1fr);
+      grid-template-rows: 1fr;
+      column-gap: 6px;
+      align-self: stretch;
+      height: calc(100vh - 40px);
+    }
+
+    .view-panel {
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      height: 100%;
+    }
+
+    .splitter {
+      position: relative;
+      background: transparent;
+      border: 0;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .splitter.vertical {
+      align-self: stretch;
+      justify-self: stretch;
+      cursor: col-resize;
+    }
+
+    .splitter.vertical::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      transform: translateX(-50%);
+      background: rgba(167, 207, 255, 0.12);
+    }
+
+    .splitter.horizontal {
+      align-self: stretch;
+      justify-self: stretch;
+      width: auto;
+      cursor: col-resize;
+    }
+
+    .splitter.horizontal::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 1px;
+      transform: translateX(-50%);
+      background: rgba(167, 207, 255, 0.12);
+    }
+
+    .splitter:hover,
+    .splitter.dragging {
+      background: transparent;
+    }
+
+    .splitter:hover::after,
+    .splitter.dragging::after {
+      background: rgba(122, 240, 192, 0.4);
+    }
+
+    .view-head {
+      padding: 14px 16px 10px;
+      display: grid;
+      gap: 4px;
+      border-bottom: 1px solid rgba(167, 207, 255, 0.12);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .view-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .view-note {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .canvas-slot {
+      position: relative;
+      min-height: 0;
+      height: 100%;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 0 0 18px 18px;
+    }
+
+    @media (max-width: 1320px) {
+      .app,
+      .workspace,
+      .views {
+        height: auto;
+      }
+
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .splitter {
+        display: none;
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      .views {
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
+      }
+
+      .canvas-slot {
+        position: relative;
+      }
+
+      canvas {
+        position: static;
+        height: auto;
+        aspect-ratio: 16 / 10;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="workspace">
+    <section class="panel hud sidebar">
+      <div class="title-row">
+        <h1>Earth + Moon + Satellite</h1>
+        <div class="subtitle">Three-body planning view with rotating and inertial frames</div>
+      </div>
+      <div class="controls">
+        Use the sliders to set simulation and planning values. The dynamics are integrated in the inertial frame and shown in both inertial and Earth-Moon rotating views.
+      </div>
+      <div class="stats">
+        <span><strong>Integrator:</strong> Inertial 3-body leapfrog</span>
+        <span><strong>Distance unit:</strong> Initial Earth-Moon separation = 1</span>
+        <span><strong>Rotating view:</strong> Earth-Moon aligned</span>
+      </div>
+      <div class="control-grid">
+        <div class="control-card">
+          <div class="control-head">
+            <span class="control-label">Time Rate</span>
+            <span class="control-value" id="timeRateValue">1.00x</span>
+          </div>
+          <div class="slider-range-row">
+            <input id="timeRateMinInput" class="value-entry" type="number">
+            <input id="timeRateSlider" type="range">
+            <input id="timeRateMaxInput" class="value-entry" type="number">
+          </div>
+        </div>
+        <div class="control-card">
+          <div class="control-head">
+            <span class="control-label">Maneuver dV</span>
+            <span class="control-value" id="maneuverValue">0.400</span>
+          </div>
+          <div class="slider-range-row">
+            <input id="maneuverMinInput" class="value-entry" type="number">
+            <input id="maneuverSlider" type="range">
+            <input id="maneuverMaxInput" class="value-entry" type="number">
+          </div>
+        </div>
+        <div class="control-card">
+          <div class="control-head">
+            <span class="control-label">Burn In</span>
+            <span class="control-value" id="burnDelayValue">0.00</span>
+          </div>
+          <div class="slider-range-row">
+            <input id="burnDelayMinInput" class="value-entry" type="number">
+            <input id="burnDelaySlider" type="range">
+            <input id="burnDelayMaxInput" class="value-entry" type="number">
+          </div>
+          <input id="burnDelayInput" class="value-entry" type="number" min="0" step="0.001" value="0.000">
+        </div>
+        <div class="control-card">
+          <div class="control-head">
+            <span class="control-label">Preview Time</span>
+            <span class="control-value" id="previewTimeValue">4.80</span>
+          </div>
+          <div class="slider-range-row">
+            <input id="previewTimeMinInput" class="value-entry" type="number">
+            <input id="previewTimeSlider" type="range">
+            <input id="previewTimeMaxInput" class="value-entry" type="number">
+          </div>
+        </div>
+      </div>
+      <div class="stats" id="readout"></div>
+      <div class="buttons">
+        <button id="pauseBtn" type="button">Pause</button>
+        <button id="resetBtn" type="button">Reset</button>
+        <button id="progradeBtn" type="button">Prograde</button>
+        <button id="retrogradeBtn" type="button">Retrograde</button>
+        <button id="radialOutBtn" type="button">Radial Out</button>
+        <button id="radialInBtn" type="button">Radial In</button>
+        <button id="applyBurnBtn" type="button">Apply Burn</button>
+      </div>
+    </section>
+    <div class="splitter vertical" id="sidebarSplitter" aria-hidden="true"></div>
+    <section class="views">
+      <div class="panel view-panel">
+        <div class="view-head">
+          <h2 class="view-title">Rotating Frame</h2>
+          <div class="view-note">Earth-Moon aligned rotating view derived from the inertial three-body simulation.</div>
+        </div>
+        <div class="canvas-slot">
+          <canvas id="rotatingSim" width="960" height="600"></canvas>
+        </div>
+      </div>
+      <div class="splitter horizontal" id="viewsSplitter" aria-hidden="true"></div>
+      <div class="panel view-panel">
+        <div class="view-head">
+          <h2 class="view-title">Inertial Frame</h2>
+          <div class="view-note">The physical inertial frame used by the integrator.</div>
+        </div>
+        <div class="canvas-slot">
+          <canvas id="inertialSim" width="960" height="600"></canvas>
+        </div>
+      </div>
+    </section>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("rotatingSim");
+    const ctx = canvas.getContext("2d");
+    const inertialCanvas = document.getElementById("inertialSim");
+    const inertialCtx = inertialCanvas.getContext("2d");
+    const workspace = document.querySelector(".workspace");
+    const views = document.querySelector(".views");
+    const sidebarSplitter = document.getElementById("sidebarSplitter");
+    const viewsSplitter = document.getElementById("viewsSplitter");
+    const readout = document.getElementById("readout");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const timeRateSlider = document.getElementById("timeRateSlider");
+    const timeRateMinInput = document.getElementById("timeRateMinInput");
+    const timeRateMaxInput = document.getElementById("timeRateMaxInput");
+    const timeRateValue = document.getElementById("timeRateValue");
+    const maneuverSlider = document.getElementById("maneuverSlider");
+    const maneuverMinInput = document.getElementById("maneuverMinInput");
+    const maneuverMaxInput = document.getElementById("maneuverMaxInput");
+    const maneuverValue = document.getElementById("maneuverValue");
+    const burnDelaySlider = document.getElementById("burnDelaySlider");
+    const burnDelayMinInput = document.getElementById("burnDelayMinInput");
+    const burnDelayMaxInput = document.getElementById("burnDelayMaxInput");
+    const burnDelayValue = document.getElementById("burnDelayValue");
+    const burnDelayInput = document.getElementById("burnDelayInput");
+    const previewTimeSlider = document.getElementById("previewTimeSlider");
+    const previewTimeMinInput = document.getElementById("previewTimeMinInput");
+    const previewTimeMaxInput = document.getElementById("previewTimeMaxInput");
+    const previewTimeValue = document.getElementById("previewTimeValue");
+    const progradeBtn = document.getElementById("progradeBtn");
+    const retrogradeBtn = document.getElementById("retrogradeBtn");
+    const radialOutBtn = document.getElementById("radialOutBtn");
+    const radialInBtn = document.getElementById("radialInBtn");
+    const applyBurnBtn = document.getElementById("applyBurnBtn");
+
+    const MU = 0.0121505856;
+    const EARTH_MASS = 1 - MU;
+    const MOON_MASS = MU;
+    const SATELLITE_MASS = 1e-6;
+    const EARTH_INITIAL = { x: -MU, y: 0 };
+    const MOON_INITIAL = { x: 1 - MU, y: 0 };
+    const SYSTEM_CENTER = { x: (EARTH_INITIAL.x + MOON_INITIAL.x) * 0.5, y: 0 };
+    const ROTATING_VIEW_CENTER = { x: 0, y: 0 };
+    const DT = 0.0022;
+    const SUBSTEPS = 4;
+    const TRAIL_LIMIT = 1800;
+    const MIN_SCALE = 80;
+    const BASE_SCALE = 300;
+    const DEFAULT_SCALE = BASE_SCALE * 2.8;
+    const MAX_SCALE = DEFAULT_SCALE * 2;
+    const MIN_TIME_RATE = 0.05;
+    const MAX_TIME_RATE = 4;
+    const DEFAULT_TIME_RATE = 1;
+    const MIN_MANEUVER_DV = 0.01;
+    const MAX_MANEUVER_DV = 1;
+    const DEFAULT_MANEUVER_DV = 0.4;
+    const MIN_BURN_DELAY = 0;
+    const MAX_BURN_DELAY = 1;
+    const DEFAULT_BURN_DELAY = 0;
+    const MIN_PREVIEW_TIME = 1.2;
+    const MAX_PREVIEW_TIME = 24;
+    const DEFAULT_PREVIEW_TIME = 4.8;
+    const PREDICTION_DT = 0.004;
+    const POTENTIAL_TEXTURE_WIDTH = 180;
+    const TIME_RATE_DRAG_STEP = 0.02;
+    const MANEUVER_DRAG_STEP = 0.002;
+    const BURN_DELAY_DRAG_STEP = 0.02;
+    const PREVIEW_TIME_DRAG_STEP = 0.1;
+    const ZOOM_DRAG_STEP = 2;
+    const sliderConfigs = {
+      timeRate: {
+        slider: timeRateSlider,
+        minInput: timeRateMinInput,
+        maxInput: timeRateMaxInput,
+        min: MIN_TIME_RATE,
+        max: MAX_TIME_RATE,
+        step: TIME_RATE_DRAG_STEP,
+        decimals: 2,
+      },
+      maneuver: {
+        slider: maneuverSlider,
+        minInput: maneuverMinInput,
+        maxInput: maneuverMaxInput,
+        min: MIN_MANEUVER_DV,
+        max: MAX_MANEUVER_DV,
+        step: MANEUVER_DRAG_STEP,
+        decimals: 3,
+      },
+      burnDelay: {
+        slider: burnDelaySlider,
+        minInput: burnDelayMinInput,
+        maxInput: burnDelayMaxInput,
+        min: MIN_BURN_DELAY,
+        max: MAX_BURN_DELAY,
+        step: BURN_DELAY_DRAG_STEP,
+        decimals: 3,
+      },
+      previewTime: {
+        slider: previewTimeSlider,
+        minInput: previewTimeMinInput,
+        maxInput: previewTimeMaxInput,
+        min: MIN_PREVIEW_TIME,
+        max: MAX_PREVIEW_TIME,
+        step: PREVIEW_TIME_DRAG_STEP,
+        decimals: 2,
+      },
+    };
+
+    let paused = false;
+    let state;
+    let trail;
+    let simTime;
+    let timeRate = DEFAULT_TIME_RATE;
+    let maneuverDv = DEFAULT_MANEUVER_DV;
+    let burnDelay = DEFAULT_BURN_DELAY;
+    let previewTime = DEFAULT_PREVIEW_TIME;
+    let scale = DEFAULT_SCALE;
+    let rotatingCenter = { ...ROTATING_VIEW_CENTER };
+    let inertialCenter = { ...SYSTEM_CENTER };
+    let potentialTexture = null;
+    let potentialSignature = "";
+    let lastBurnLabel = "none";
+    let selectedManeuverMode = "prograde";
+    let pendingBurn = null;
+
+    function initialState() {
+      const orbitalRadius = 0.12;
+      const earth = {
+        x: EARTH_INITIAL.x,
+        y: EARTH_INITIAL.y,
+        vx: 0,
+        vy: -MU,
+        mass: EARTH_MASS,
+      };
+      const moon = {
+        x: MOON_INITIAL.x,
+        y: MOON_INITIAL.y,
+        vx: 0,
+        vy: 1 - MU,
+        mass: MOON_MASS,
+      };
+      const satellite = {
+        x: EARTH_INITIAL.x + orbitalRadius,
+        y: 0,
+        vx: 0,
+        vy: Math.sqrt(EARTH_MASS / orbitalRadius),
+        mass: SATELLITE_MASS,
+      };
+
+      return { earth, moon, satellite };
+    }
+
+    function reset() {
+      state = initialState();
+      trail = [];
+      simTime = 0;
+      paused = false;
+      scale = DEFAULT_SCALE;
+      rotatingCenter = { ...ROTATING_VIEW_CENTER };
+      inertialCenter = { ...SYSTEM_CENTER };
+      potentialTexture = null;
+      potentialSignature = "";
+      lastBurnLabel = "none";
+      selectedManeuverMode = "prograde";
+      pendingBurn = null;
+      pauseBtn.textContent = "Pause";
+    }
+
+    function syncTimeRateUI() {
+      timeRateSlider.value = timeRate.toFixed(2);
+      timeRateValue.textContent = `${timeRate.toFixed(2)}x`;
+    }
+
+    function setTimeRate(nextValue) {
+      const config = sliderConfigs.timeRate;
+      timeRate = Math.min(config.max, Math.max(config.min, nextValue));
+      syncTimeRateUI();
+    }
+
+    function syncManeuverUI() {
+      maneuverSlider.value = maneuverDv.toFixed(2);
+      maneuverValue.textContent = maneuverDv.toFixed(3);
+    }
+
+    function setManeuverDv(nextValue) {
+      const config = sliderConfigs.maneuver;
+      maneuverDv = Math.min(config.max, Math.max(config.min, nextValue));
+      syncManeuverUI();
+    }
+
+    function effectiveBurnDelayMax() {
+      return Math.min(sliderConfigs.burnDelay.max, previewTime);
+    }
+
+    function effectiveBurnDelayMin() {
+      return Math.min(sliderConfigs.burnDelay.min, effectiveBurnDelayMax());
+    }
+
+    function syncBurnDelayUI(options = {}) {
+      const { preserveInput = false } = options;
+      burnDelaySlider.min = String(effectiveBurnDelayMin());
+      burnDelaySlider.max = String(effectiveBurnDelayMax());
+      burnDelaySlider.value = String(burnDelay);
+      burnDelayValue.textContent = burnDelay.toFixed(2);
+      if (!preserveInput) {
+        burnDelayInput.value = burnDelay.toFixed(3);
+      }
+    }
+
+    function setBurnDelay(nextValue, options = {}) {
+      const { preserveInput = false } = options;
+      burnDelay = Math.min(effectiveBurnDelayMax(), Math.max(effectiveBurnDelayMin(), nextValue));
+      syncBurnDelayUI({ preserveInput });
+    }
+
+    function syncPreviewTimeUI() {
+      previewTimeSlider.value = String(previewTime);
+      previewTimeValue.textContent = previewTime.toFixed(2);
+    }
+
+    function setPreviewTime(nextValue) {
+      const config = sliderConfigs.previewTime;
+      previewTime = Math.min(config.max, Math.max(config.min, nextValue));
+      if (burnDelay > previewTime) {
+        burnDelay = effectiveBurnDelayMax();
+      }
+      syncPreviewTimeUI();
+      burnDelayInput.max = String(effectiveBurnDelayMax());
+      syncBurnDelayUI();
+    }
+
+    function setScale(nextValue) {
+      scale = Math.max(1e-6, nextValue);
+    }
+
+    function formatRangeValue(config, value) {
+      return Number(value).toFixed(config.decimals);
+    }
+
+    function applySliderBounds(configKey) {
+      const config = sliderConfigs[configKey];
+      config.slider.min = String(config.min);
+      config.slider.max = String(config.max);
+      config.slider.step = String(config.step);
+      config.minInput.step = String(config.step);
+      config.maxInput.step = String(config.step);
+      config.minInput.value = formatRangeValue(config, config.min);
+      config.maxInput.value = formatRangeValue(config, config.max);
+    }
+
+    function updateSliderRange(configKey, bound, rawValue) {
+      const config = sliderConfigs[configKey];
+      let nextValue = Number(rawValue);
+      if (!Number.isFinite(nextValue)) return;
+      if (config.integer) {
+        nextValue = Math.round(nextValue);
+      }
+
+      if (bound === "min") {
+        config.min = Math.min(nextValue, config.max);
+      } else {
+        config.max = Math.max(nextValue, config.min);
+      }
+
+      applySliderBounds(configKey);
+
+      if (configKey === "timeRate") {
+        setTimeRate(timeRate);
+      } else if (configKey === "maneuver") {
+        setManeuverDv(maneuverDv);
+      } else if (configKey === "burnDelay") {
+        burnDelayInput.min = String(effectiveBurnDelayMin());
+        burnDelayInput.max = String(effectiveBurnDelayMax());
+        setBurnDelay(burnDelay);
+      } else if (configKey === "previewTime") {
+        setPreviewTime(previewTime);
+      }
+    }
+
+    function configureSliders() {
+      applySliderBounds("timeRate");
+      applySliderBounds("maneuver");
+      applySliderBounds("burnDelay");
+      applySliderBounds("previewTime");
+      burnDelayInput.min = String(effectiveBurnDelayMin());
+      burnDelayInput.max = String(effectiveBurnDelayMax());
+      burnDelayInput.step = "0.001";
+    }
+
+    function nearestPrimaryInfo(sampleState = state) {
+      const earthDx = sampleState.satellite.x - sampleState.earth.x;
+      const earthDy = sampleState.satellite.y - sampleState.earth.y;
+      const moonDx = sampleState.satellite.x - sampleState.moon.x;
+      const moonDy = sampleState.satellite.y - sampleState.moon.y;
+      const rEarth = Math.hypot(earthDx, earthDy);
+      const rMoon = Math.hypot(moonDx, moonDy);
+
+      if (rEarth <= rMoon) {
+        return {
+          name: "Earth",
+          dx: earthDx,
+          dy: earthDy,
+          r: rEarth,
+          primary: sampleState.earth,
+        };
+      }
+
+      return {
+        name: "Moon",
+        dx: moonDx,
+        dy: moonDy,
+        r: rMoon,
+        primary: sampleState.moon,
+      };
+    }
+
+    function unitVector(x, y, fallbackX, fallbackY) {
+      const norm = Math.hypot(x, y);
+      if (norm < 1e-9) {
+        return { x: fallbackX, y: fallbackY };
+      }
+      return { x: x / norm, y: y / norm };
+    }
+
+    function localBurnFrame(sampleState = state) {
+      const primary = nearestPrimaryInfo(sampleState);
+      const radial = unitVector(primary.dx, primary.dy, 1, 0);
+      const relativeVelocity = {
+        x: sampleState.satellite.vx - primary.primary.vx,
+        y: sampleState.satellite.vy - primary.primary.vy,
+      };
+      const velocity = unitVector(relativeVelocity.x, relativeVelocity.y, -radial.y, radial.x);
+      return { primary, radial, prograde: velocity };
+    }
+
+    function maneuverVector(mode, sampleState = state) {
+      const frame = localBurnFrame(sampleState);
+      if (mode === "prograde") {
+        return { x: frame.prograde.x, y: frame.prograde.y, label: `prograde @ ${frame.primary.name}` };
+      }
+      if (mode === "retrograde") {
+        return { x: -frame.prograde.x, y: -frame.prograde.y, label: `retrograde @ ${frame.primary.name}` };
+      }
+      if (mode === "radialOut") {
+        return { x: frame.radial.x, y: frame.radial.y, label: `radial out @ ${frame.primary.name}` };
+      }
+      if (mode === "radialIn") {
+        return { x: -frame.radial.x, y: -frame.radial.y, label: `radial in @ ${frame.primary.name}` };
+      }
+      return null;
+    }
+
+    function applyInstantBurn(dx, dy, label) {
+      state.satellite.vx += dx;
+      state.satellite.vy += dy;
+      lastBurnLabel = label;
+    }
+
+    function selectManeuver(mode) {
+      selectedManeuverMode = mode;
+    }
+
+    function applySelectedManeuver() {
+      if (burnDelay <= 1e-9) {
+        const burn = maneuverVector(selectedManeuverMode, state);
+        if (!burn) return;
+        applyInstantBurn(burn.x * maneuverDv, burn.y * maneuverDv, burn.label);
+        pendingBurn = null;
+        return;
+      }
+
+      const burnState = propagateState(state, burnDelay, PREDICTION_DT);
+      const burn = maneuverVector(selectedManeuverMode, burnState);
+      if (!burn) return;
+
+      pendingBurn = {
+        executeAt: simTime + burnDelay,
+        dx: burn.x * maneuverDv,
+        dy: burn.y * maneuverDv,
+        label: burn.label,
+      };
+      lastBurnLabel = `scheduled ${burn.label}`;
+    }
+
+    function rotateVector(x, y, angle) {
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      return {
+        x: cosA * x - sinA * y,
+        y: sinA * x + cosA * y,
+      };
+    }
+
+    function midpointOf(sampleState) {
+      return {
+        x: (sampleState.earth.x + sampleState.moon.x) * 0.5,
+        y: (sampleState.earth.y + sampleState.moon.y) * 0.5,
+      };
+    }
+
+    function rotatingFrameAngle(sampleState) {
+      return Math.atan2(
+        sampleState.moon.y - sampleState.earth.y,
+        sampleState.moon.x - sampleState.earth.x
+      );
+    }
+
+    function inertialToRotatingPoint(point, sampleState) {
+      const midpoint = midpointOf(sampleState);
+      const relativeX = point.x - midpoint.x;
+      const relativeY = point.y - midpoint.y;
+      return rotateVector(relativeX, relativeY, -rotatingFrameAngle(sampleState));
+    }
+
+    function rotatingToInertialPoint(point, sampleState) {
+      const midpoint = midpointOf(sampleState);
+      const rotated = rotateVector(point.x, point.y, rotatingFrameAngle(sampleState));
+      return {
+        x: midpoint.x + rotated.x,
+        y: midpoint.y + rotated.y,
+      };
+    }
+
+    function rotatingSnapshot(sampleState) {
+      return {
+        earth: inertialToRotatingPoint(sampleState.earth, sampleState),
+        moon: inertialToRotatingPoint(sampleState.moon, sampleState),
+        satellite: inertialToRotatingPoint(sampleState.satellite, sampleState),
+      };
+    }
+
+    function inertialPrimaryPositions(sampleState) {
+      return {
+        earth: sampleState.earth,
+        moon: sampleState.moon,
+      };
+    }
+
+    function cloneState(sampleState) {
+      return {
+        earth: { ...sampleState.earth },
+        moon: { ...sampleState.moon },
+        satellite: { ...sampleState.satellite },
+      };
+    }
+
+    function bodyAccelerationFrom(other, body) {
+      const dx = other.x - body.x;
+      const dy = other.y - body.y;
+      const r2 = dx * dx + dy * dy;
+      const r3 = Math.max(r2 * Math.sqrt(r2), 1e-9);
+      return {
+        x: (other.mass * dx) / r3,
+        y: (other.mass * dy) / r3,
+      };
+    }
+
+    function computeAccelerations(sampleState) {
+      const earthFromMoon = bodyAccelerationFrom(sampleState.moon, sampleState.earth);
+      const earthFromSatellite = bodyAccelerationFrom(sampleState.satellite, sampleState.earth);
+      const moonFromEarth = bodyAccelerationFrom(sampleState.earth, sampleState.moon);
+      const moonFromSatellite = bodyAccelerationFrom(sampleState.satellite, sampleState.moon);
+      const satelliteFromEarth = bodyAccelerationFrom(sampleState.earth, sampleState.satellite);
+      const satelliteFromMoon = bodyAccelerationFrom(sampleState.moon, sampleState.satellite);
+
+      return {
+        earth: {
+          x: earthFromMoon.x + earthFromSatellite.x,
+          y: earthFromMoon.y + earthFromSatellite.y,
+        },
+        moon: {
+          x: moonFromEarth.x + moonFromSatellite.x,
+          y: moonFromEarth.y + moonFromSatellite.y,
+        },
+        satellite: {
+          x: satelliteFromEarth.x + satelliteFromMoon.x,
+          y: satelliteFromEarth.y + satelliteFromMoon.y,
+        },
+      };
+    }
+
+    function leapfrogStep(simState, dt) {
+      const nextState = cloneState(simState);
+      const a0 = computeAccelerations(nextState);
+
+      for (const bodyName of ["earth", "moon", "satellite"]) {
+        nextState[bodyName].vx += a0[bodyName].x * dt * 0.5;
+        nextState[bodyName].vy += a0[bodyName].y * dt * 0.5;
+        nextState[bodyName].x += nextState[bodyName].vx * dt;
+        nextState[bodyName].y += nextState[bodyName].vy * dt;
+      }
+
+      const a1 = computeAccelerations(nextState);
+      for (const bodyName of ["earth", "moon", "satellite"]) {
+        nextState[bodyName].vx += a1[bodyName].x * dt * 0.5;
+        nextState[bodyName].vy += a1[bodyName].y * dt * 0.5;
+      }
+
+      return nextState;
+    }
+
+    function advanceState(simState, dt) {
+      const substeps = 5;
+      let nextState = cloneState(simState);
+      const substepDt = dt / substeps;
+      for (let i = 0; i < substeps; i += 1) {
+        nextState = leapfrogStep(nextState, substepDt);
+      }
+      return nextState;
+    }
+
+    function predictTrajectory(initialState, totalTime, dt, startTime = simTime) {
+      const points = [];
+      let simState = cloneState(initialState);
+      let remainingTime = Math.max(0, totalTime);
+      let elapsedTime = 0;
+
+      while (remainingTime > 1e-9) {
+        const stepDt = Math.min(dt, remainingTime);
+        simState = advanceState(simState, stepDt);
+        elapsedTime += stepDt;
+        points.push(cloneState(simState));
+        remainingTime -= stepDt;
+      }
+
+      return points;
+    }
+
+    function propagateState(initialState, totalTime, dt) {
+      let simState = cloneState(initialState);
+      let remainingTime = Math.max(0, totalTime);
+
+      while (remainingTime > 1e-9) {
+        const stepDt = Math.min(dt, remainingTime);
+        simState = advanceState(simState, stepDt);
+        remainingTime -= stepDt;
+      }
+
+      return simState;
+    }
+
+    function predictTimedBurn(initialState, mode, delay, totalTime, dt, startTime = simTime) {
+      const clampedTotalTime = Math.max(0, totalTime);
+      const clampedDelay = Math.min(clampedTotalTime, Math.max(0, delay));
+      const preBurnPath = predictTrajectory(initialState, clampedDelay, dt, startTime);
+
+      if (clampedDelay >= clampedTotalTime - 1e-9) {
+        return {
+          preBurnPath,
+          postBurnPath: [],
+          burnPoint: preBurnPath.at(-1) ?? cloneState(initialState),
+        };
+      }
+
+      const stateAtBurn = propagateState(initialState, clampedDelay, dt);
+      const burnTime = startTime + clampedDelay;
+      const burn = maneuverVector(mode, stateAtBurn);
+      if (!burn) {
+        return {
+          preBurnPath,
+          postBurnPath: [],
+          burnPoint: cloneState(stateAtBurn),
+        };
+      }
+      const burnedState = cloneState(stateAtBurn);
+      burnedState.satellite.vx += burn.x * maneuverDv;
+      burnedState.satellite.vy += burn.y * maneuverDv;
+      const postBurnPath = predictTrajectory(
+        burnedState,
+        clampedTotalTime - clampedDelay,
+        dt,
+        burnTime
+      );
+
+      return {
+        preBurnPath,
+        postBurnPath,
+        burnPoint: cloneState(stateAtBurn),
+      };
+    }
+
+    function projectToScreen(drawCanvas, x, y, center = { x: 0, y: 0 }) {
+      return {
+        x: drawCanvas.width * 0.5 + (x - center.x) * scale,
+        y: drawCanvas.height * 0.5 - (y - center.y) * scale,
+      };
+    }
+
+    function drawPath(drawCtx, drawCanvas, points, projectPoint, strokeStyle, lineWidth, dash, center) {
+      if (points.length < 2) return;
+      drawCtx.beginPath();
+      for (let i = 0; i < points.length; i += 1) {
+        const projected = projectPoint(points[i]);
+        const p = projectToScreen(drawCanvas, projected.x, projected.y, center);
+        if (i === 0) drawCtx.moveTo(p.x, p.y);
+        else drawCtx.lineTo(p.x, p.y);
+      }
+      drawCtx.setLineDash(dash);
+      drawCtx.strokeStyle = strokeStyle;
+      drawCtx.lineWidth = lineWidth;
+      drawCtx.stroke();
+      drawCtx.setLineDash([]);
+    }
+
+    function previewData() {
+      return {
+        coastPath: predictTrajectory(state, previewTime, PREDICTION_DT, simTime),
+        preview: predictTimedBurn(
+          state,
+          selectedManeuverMode,
+          burnDelay,
+          previewTime,
+          PREDICTION_DT,
+          simTime
+        ),
+      };
+    }
+
+    function integrateStep(dt) {
+      state = advanceState(state, dt);
+    }
+
+    function rk4Step(dt) {
+      integrateStep(dt);
+    }
+
+    function toScreen(x, y) {
+      return projectToScreen(canvas, x, y, rotatingCenter);
+    }
+
+    function screenToWorld(drawCanvas, px, py, center = { x: 0, y: 0 }) {
+      return {
+        x: center.x + (px - drawCanvas.width * 0.5) / scale,
+        y: center.y + (drawCanvas.height * 0.5 - py) / scale,
+      };
+    }
+
+    function totalEnergy(sampleState) {
+      const kinetic =
+        0.5 * sampleState.earth.mass * (sampleState.earth.vx ** 2 + sampleState.earth.vy ** 2) +
+        0.5 * sampleState.moon.mass * (sampleState.moon.vx ** 2 + sampleState.moon.vy ** 2) +
+        0.5 * sampleState.satellite.mass * (sampleState.satellite.vx ** 2 + sampleState.satellite.vy ** 2);
+
+      const earthMoon = -(
+        (sampleState.earth.mass * sampleState.moon.mass) /
+        Math.max(Math.hypot(sampleState.earth.x - sampleState.moon.x, sampleState.earth.y - sampleState.moon.y), 1e-9)
+      );
+      const earthSatellite = -(
+        (sampleState.earth.mass * sampleState.satellite.mass) /
+        Math.max(Math.hypot(sampleState.earth.x - sampleState.satellite.x, sampleState.earth.y - sampleState.satellite.y), 1e-9)
+      );
+      const moonSatellite = -(
+        (sampleState.moon.mass * sampleState.satellite.mass) /
+        Math.max(Math.hypot(sampleState.moon.x - sampleState.satellite.x, sampleState.moon.y - sampleState.satellite.y), 1e-9)
+      );
+
+      return kinetic + earthMoon + earthSatellite + moonSatellite;
+    }
+
+    function drawBackground(drawCtx, drawCanvas, includePotential = false) {
+      const grad = drawCtx.createLinearGradient(0, 0, drawCanvas.width, drawCanvas.height);
+      grad.addColorStop(0, "#050c16");
+      grad.addColorStop(1, "#0c1b2d");
+      drawCtx.fillStyle = grad;
+      drawCtx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+
+      if (includePotential) {
+        drawPotentialTexture(drawCtx, drawCanvas);
+      }
+
+      drawCtx.strokeStyle = "rgba(167, 207, 255, 0.08)";
+      drawCtx.lineWidth = 1;
+      drawCtx.beginPath();
+      drawCtx.moveTo(0, drawCanvas.height * 0.5);
+      drawCtx.lineTo(drawCanvas.width, drawCanvas.height * 0.5);
+      drawCtx.moveTo(drawCanvas.width * 0.5, 0);
+      drawCtx.lineTo(drawCanvas.width * 0.5, drawCanvas.height);
+      drawCtx.stroke();
+    }
+
+    function potentialWorldBounds(center = rotatingCenter, drawScale = scale, drawCanvas = canvas) {
+      return {
+        minX: center.x - drawCanvas.width * 0.5 / drawScale,
+        maxX: center.x + drawCanvas.width * 0.5 / drawScale,
+        minY: center.y - drawCanvas.height * 0.5 / drawScale,
+        maxY: center.y + drawCanvas.height * 0.5 / drawScale,
+      };
+    }
+
+    function rotatingBarycenter(sampleState) {
+      const totalMass = EARTH_MASS + MOON_MASS;
+      return {
+        x: (sampleState.earth.x * EARTH_MASS + sampleState.moon.x * MOON_MASS) / totalMass,
+        y: (sampleState.earth.y * EARTH_MASS + sampleState.moon.y * MOON_MASS) / totalMass,
+      };
+    }
+
+    function rotatingAngularRate(sampleState) {
+      const dx = sampleState.moon.x - sampleState.earth.x;
+      const dy = sampleState.moon.y - sampleState.earth.y;
+      const dvx = sampleState.moon.vx - sampleState.earth.vx;
+      const dvy = sampleState.moon.vy - sampleState.earth.vy;
+      const r2 = Math.max(dx * dx + dy * dy, 1e-9);
+      return (dx * dvy - dy * dvx) / r2;
+    }
+
+    function effectivePotentialAt(x, y, rotatingState, omega) {
+      const barycenter = rotatingBarycenter(rotatingState);
+      const rEarth = Math.max(Math.hypot(x - rotatingState.earth.x, y - rotatingState.earth.y), 1e-4);
+      const rMoon = Math.max(Math.hypot(x - rotatingState.moon.x, y - rotatingState.moon.y), 1e-4);
+      const dx = x - barycenter.x;
+      const dy = y - barycenter.y;
+      return EARTH_MASS / rEarth + MOON_MASS / rMoon + 0.5 * omega * omega * (dx * dx + dy * dy);
+    }
+
+    function computePotentialSamples(rotatingState, omega, cols, rows, bounds) {
+      const { minX, maxX, minY, maxY } = bounds;
+      const values = Array.from({ length: rows }, () => Array(cols).fill(0));
+      const finiteValues = [];
+      const stepX = cols > 1 ? (maxX - minX) / (cols - 1) : 0;
+      const stepY = rows > 1 ? (maxY - minY) / (rows - 1) : 0;
+
+      for (let j = 0; j < rows; j += 1) {
+        for (let i = 0; i < cols; i += 1) {
+          const x = minX + i * stepX;
+          const y = minY + j * stepY;
+          const value = effectivePotentialAt(x, y, rotatingState, omega);
+          values[j][i] = value;
+
+          const rEarth = Math.hypot(x - rotatingState.earth.x, y - rotatingState.earth.y);
+          const rMoon = Math.hypot(x - rotatingState.moon.x, y - rotatingState.moon.y);
+          if (rEarth > 0.1 && rMoon > 0.05) {
+            finiteValues.push(value);
+          }
+        }
+      }
+
+      finiteValues.sort((a, b) => a - b);
+      return { values, cols, rows, finiteValues };
+    }
+
+    function collinearLagrangeEquation(x, rotatingState, omega) {
+      const earthDx = x - rotatingState.earth.x;
+      const moonDx = x - rotatingState.moon.x;
+      const earthTerm = (EARTH_MASS * earthDx) / Math.max(Math.abs(earthDx) ** 3, 1e-9);
+      const moonTerm = (MOON_MASS * moonDx) / Math.max(Math.abs(moonDx) ** 3, 1e-9);
+      const barycenter = rotatingBarycenter(rotatingState);
+      return omega * omega * (x - barycenter.x) - earthTerm - moonTerm;
+    }
+
+    function solveCollinearLagrangePoint(rotatingState, omega, seed) {
+      let x = seed;
+      for (let i = 0; i < 28; i += 1) {
+        const fx = collinearLagrangeEquation(x, rotatingState, omega);
+        const h = 1e-5;
+        const dfx =
+          (collinearLagrangeEquation(x + h, rotatingState, omega) -
+            collinearLagrangeEquation(x - h, rotatingState, omega)) /
+          (2 * h);
+        if (Math.abs(dfx) < 1e-10) break;
+        x -= fx / dfx;
+      }
+      return { x, y: 0 };
+    }
+
+    function lagrangePoints(rotatingState, inertialState) {
+      const omega = rotatingAngularRate(inertialState);
+      const earthX = rotatingState.earth.x;
+      const moonX = rotatingState.moon.x;
+      const separation = moonX - earthX;
+      const midpointX = (earthX + moonX) * 0.5;
+      const l1 = solveCollinearLagrangePoint(rotatingState, omega, midpointX);
+      const l2 = solveCollinearLagrangePoint(rotatingState, omega, moonX + separation * 0.18);
+      const l3 = solveCollinearLagrangePoint(rotatingState, omega, earthX - separation * 0.18);
+      const l4 = { x: midpointX, y: Math.sqrt(3) * 0.5 * separation };
+      const l5 = { x: midpointX, y: -Math.sqrt(3) * 0.5 * separation };
+      return { omega, points: [l1, l2, l3, l4, l5] };
+    }
+
+    function normalizePotential(value, center, span) {
+      const scaled = (value - center) / Math.max(span, 1e-9);
+      const compressed = Math.atan(scaled * 2.4) / Math.atan(2.4);
+      return 0.5 + 0.5 * compressed;
+    }
+
+    function potentialColor(normalized) {
+      const t = Math.max(0, Math.min(1, normalized));
+      const cold = { r: 24, g: 82, b: 156 };
+      const mid = { r: 236, g: 238, b: 214 };
+      const warm = { r: 198, g: 92, b: 54 };
+      let r;
+      let g;
+      let b;
+      if (t <= 0.5) {
+        const u = t / 0.5;
+        r = Math.round(cold.r + (mid.r - cold.r) * u);
+        g = Math.round(cold.g + (mid.g - cold.g) * u);
+        b = Math.round(cold.b + (mid.b - cold.b) * u);
+      } else {
+        const u = (t - 0.5) / 0.5;
+        r = Math.round(mid.r + (warm.r - mid.r) * u);
+        g = Math.round(mid.g + (warm.g - mid.g) * u);
+        b = Math.round(mid.b + (warm.b - mid.b) * u);
+      }
+      const a = Math.round(40 + 70 * (1 - Math.abs(t - 0.5) * 1.35));
+      return { r, g, b, a };
+    }
+
+    function buildPotentialTexture(rotatingState, inertialState) {
+      const cols = POTENTIAL_TEXTURE_WIDTH;
+      const rows = Math.max(1, Math.round((canvas.height / Math.max(canvas.width, 1)) * cols));
+      const { omega, points } = lagrangePoints(rotatingState, inertialState);
+      const bounds = potentialWorldBounds(rotatingCenter, scale, canvas);
+      const samples = computePotentialSamples(rotatingState, omega, cols, rows, bounds);
+      if (samples.finiteValues.length === 0) return null;
+
+      const saddlePotentials = points
+        .slice(0, 3)
+        .map((point) => effectivePotentialAt(point.x, point.y, rotatingState, omega))
+        .sort((a, b) => a - b);
+      const saddleCenter = saddlePotentials[1];
+      const saddleSpread = Math.max(
+        Math.abs(saddlePotentials[2] - saddlePotentials[0]) * 0.75,
+        0.012
+      );
+      const loIndex = Math.floor(samples.finiteValues.length * 0.3);
+      const hiIndex = Math.floor(samples.finiteValues.length * 0.68);
+      const percentileSpan = Math.max(
+        saddleCenter - samples.finiteValues[loIndex],
+        samples.finiteValues[Math.max(loIndex + 1, hiIndex)] - saddleCenter,
+        0.02
+      );
+      const span = Math.min(percentileSpan, saddleSpread * 1.9);
+      const imageData = new ImageData(cols, rows);
+
+      for (let j = 0; j < rows; j += 1) {
+        for (let i = 0; i < cols; i += 1) {
+          const normalized = normalizePotential(samples.values[j][i], saddleCenter, span);
+          const color = potentialColor(normalized);
+          const pixelIndex = (j * cols + i) * 4;
+          imageData.data[pixelIndex] = color.r;
+          imageData.data[pixelIndex + 1] = color.g;
+          imageData.data[pixelIndex + 2] = color.b;
+          imageData.data[pixelIndex + 3] = color.a;
+        }
+      }
+
+      const textureCanvas = document.createElement("canvas");
+      textureCanvas.width = cols;
+      textureCanvas.height = rows;
+      textureCanvas.getContext("2d").putImageData(imageData, 0, 0);
+      return textureCanvas;
+    }
+
+    function updatePotentialTexture(rotatingState, inertialState) {
+      const signature = [
+        canvas.width,
+        canvas.height,
+        rotatingCenter.x.toFixed(3),
+        rotatingCenter.y.toFixed(3),
+        scale.toFixed(2),
+        rotatingState.earth.x.toFixed(2),
+        rotatingState.earth.y.toFixed(2),
+        rotatingState.moon.x.toFixed(2),
+        rotatingState.moon.y.toFixed(2),
+        rotatingAngularRate(inertialState).toFixed(3),
+      ].join("|");
+      if (signature === potentialSignature) return;
+      potentialSignature = signature;
+      potentialTexture = buildPotentialTexture(rotatingState, inertialState);
+    }
+
+    function drawPotentialTexture(drawCtx, drawCanvas) {
+      if (!potentialTexture) return;
+      drawCtx.save();
+      drawCtx.imageSmoothingEnabled = true;
+      drawCtx.globalCompositeOperation = "screen";
+      drawCtx.drawImage(potentialTexture, 0, 0, drawCanvas.width, drawCanvas.height);
+      drawCtx.restore();
+    }
+
+    function drawLagrangePoints(drawCtx, drawCanvas, rotatingState, inertialState) {
+      const { points } = lagrangePoints(rotatingState, inertialState);
+      drawCtx.save();
+      drawCtx.fillStyle = "rgba(255, 244, 188, 0.95)";
+      drawCtx.strokeStyle = "rgba(10, 18, 30, 0.8)";
+      drawCtx.lineWidth = 1.2;
+      drawCtx.font = "12px Avenir Next, sans-serif";
+      for (let i = 0; i < points.length; i += 1) {
+        const point = points[i];
+        const p = projectToScreen(drawCanvas, point.x, point.y, rotatingCenter);
+        drawCtx.beginPath();
+        drawCtx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+        drawCtx.fill();
+        drawCtx.stroke();
+        drawCtx.fillText(`L${i + 1}`, p.x + 6, p.y - 6);
+      }
+      drawCtx.restore();
+    }
+
+    function resizeCanvasToDisplaySize(targetCanvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = Math.max(1, Math.round(targetCanvas.clientWidth * dpr));
+      const displayHeight = Math.max(1, Math.round(targetCanvas.clientHeight * dpr));
+
+      if (targetCanvas.width === displayWidth && targetCanvas.height === displayHeight) {
+        return false;
+      }
+
+      targetCanvas.width = displayWidth;
+      targetCanvas.height = displayHeight;
+      return true;
+    }
+
+    function resizeCanvasesIfNeeded() {
+      const rotatingResized = resizeCanvasToDisplaySize(canvas);
+      const inertialResized = resizeCanvasToDisplaySize(inertialCanvas);
+      return rotatingResized || inertialResized;
+    }
+
+    function setSidebarWidth(nextWidth) {
+      const clampedWidth = Math.min(620, Math.max(320, nextWidth));
+      document.documentElement.style.setProperty("--sidebar-width", `${clampedWidth}px`);
+      render();
+    }
+
+    function setLeftViewWidth(nextWidth) {
+      const viewsRect = views.getBoundingClientRect();
+      const splitterRect = viewsSplitter.getBoundingClientRect();
+      const totalGapWidth = 12;
+      const availableWidth = viewsRect.width - splitterRect.width - totalGapWidth;
+      const clampedWidth = Math.max(260, Math.min(availableWidth - 260, nextWidth));
+      document.documentElement.style.setProperty("--left-view-width", `${clampedWidth}px`);
+      render();
+    }
+
+    function handleViewWheelZoom(event) {
+      event.preventDefault();
+      const zoomFactor = Math.exp(-event.deltaY * 0.0015);
+      setScale(scale * zoomFactor);
+    }
+
+    function centerForCanvas(targetCanvas) {
+      return targetCanvas === canvas ? rotatingCenter : inertialCenter;
+    }
+
+    function setCenterForCanvas(targetCanvas, nextCenter) {
+      if (targetCanvas === canvas) {
+        rotatingCenter = nextCenter;
+      } else {
+        inertialCenter = nextCenter;
+      }
+    }
+
+    function enableCanvasPan(targetCanvas) {
+      targetCanvas.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        const startCenter = { ...centerForCanvas(targetCanvas) };
+        const startX = event.clientX;
+        const startY = event.clientY;
+        targetCanvas.setPointerCapture(event.pointerId);
+
+        const handleMove = (moveEvent) => {
+          const dx = moveEvent.clientX - startX;
+          const dy = moveEvent.clientY - startY;
+          setCenterForCanvas(targetCanvas, {
+            x: startCenter.x - dx / scale,
+            y: startCenter.y + dy / scale,
+          });
+          render();
+        };
+
+        const stopDrag = () => {
+          targetCanvas.removeEventListener("pointermove", handleMove);
+          targetCanvas.removeEventListener("pointerup", stopDrag);
+          targetCanvas.removeEventListener("pointercancel", stopDrag);
+        };
+
+        targetCanvas.addEventListener("pointermove", handleMove);
+        targetCanvas.addEventListener("pointerup", stopDrag);
+        targetCanvas.addEventListener("pointercancel", stopDrag);
+      });
+    }
+
+    function enableHorizontalSplitter(splitter, onDrag) {
+      splitter.addEventListener("pointerdown", (event) => {
+        if (window.innerWidth <= 1320) return;
+        event.preventDefault();
+        splitter.classList.add("dragging");
+        splitter.setPointerCapture(event.pointerId);
+
+        const handleMove = (moveEvent) => {
+          onDrag(moveEvent.clientX);
+        };
+
+        const stopDrag = () => {
+          splitter.classList.remove("dragging");
+          splitter.removeEventListener("pointermove", handleMove);
+          splitter.removeEventListener("pointerup", stopDrag);
+          splitter.removeEventListener("pointercancel", stopDrag);
+        };
+
+        splitter.addEventListener("pointermove", handleMove);
+        splitter.addEventListener("pointerup", stopDrag);
+        splitter.addEventListener("pointercancel", stopDrag);
+      });
+    }
+
+    function drawTrail(drawCtx, drawCanvas, projectPoint, center) {
+      if (trail.length < 2) return;
+
+      drawCtx.beginPath();
+      for (let i = 0; i < trail.length; i += 1) {
+        const projected = projectPoint(trail[i]);
+        const p = projectToScreen(drawCanvas, projected.x, projected.y, center);
+        if (i === 0) drawCtx.moveTo(p.x, p.y);
+        else drawCtx.lineTo(p.x, p.y);
+      }
+      drawCtx.strokeStyle = "rgba(255, 209, 102, 0.36)";
+      drawCtx.lineWidth = 2;
+      drawCtx.stroke();
+    }
+
+    function drawBody(drawCtx, drawCanvas, body, radius, fill, label, center) {
+      const p = projectToScreen(drawCanvas, body.x, body.y, center);
+      drawCtx.beginPath();
+      drawCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      drawCtx.fillStyle = fill;
+      drawCtx.fill();
+
+      drawCtx.fillStyle = "rgba(236, 246, 255, 0.86)";
+      drawCtx.font = "14px Avenir Next, sans-serif";
+      drawCtx.fillText(label, p.x + radius + 8, p.y - radius - 4);
+    }
+
+    function drawSatellite(drawCtx, drawCanvas, worldPoint, center) {
+      const p = projectToScreen(drawCanvas, worldPoint.x, worldPoint.y, center);
+      drawCtx.beginPath();
+      drawCtx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+      drawCtx.fillStyle = "#ffd166";
+      drawCtx.fill();
+    }
+
+    function drawOrbitGuide() {
+      const rotatingState = rotatingSnapshot(state);
+      ctx.setLineDash([7, 8]);
+      const earthPos = toScreen(rotatingState.earth.x, rotatingState.earth.y);
+      ctx.beginPath();
+      ctx.arc(earthPos.x, earthPos.y, 0.12 * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(87, 168, 255, 0.18)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    function updateReadout() {
+      const speed = Math.hypot(state.satellite.vx, state.satellite.vy);
+      const distEarth = Math.hypot(state.satellite.x - state.earth.x, state.satellite.y - state.earth.y);
+      const distMoon = Math.hypot(state.satellite.x - state.moon.x, state.satellite.y - state.moon.y);
+      const energy = totalEnergy(state);
+      const separation = Math.hypot(state.moon.x - state.earth.x, state.moon.y - state.earth.y);
+
+      readout.innerHTML = [
+        `<span><strong>t:</strong> ${simTime.toFixed(2)}</span>`,
+        `<span><strong>x:</strong> ${state.satellite.x.toFixed(3)}</span>`,
+        `<span><strong>y:</strong> ${state.satellite.y.toFixed(3)}</span>`,
+        `<span><strong>speed:</strong> ${speed.toFixed(3)}</span>`,
+        `<span><strong>rate:</strong> ${timeRate.toFixed(2)}x</span>`,
+        `<span><strong>burn:</strong> ${maneuverDv.toFixed(3)}</span>`,
+        `<span><strong>burn in:</strong> ${burnDelay.toFixed(2)}</span>`,
+        `<span><strong>preview:</strong> ${previewTime.toFixed(2)}</span>`,
+        `<span><strong>zoom:</strong> ${(scale / BASE_SCALE).toFixed(2)}x</span>`,
+        `<span><strong>mode:</strong> ${selectedManeuverMode}</span>`,
+        `<span><strong>r\u2091:</strong> ${distEarth.toFixed(3)}</span>`,
+        `<span><strong>r\u2098:</strong> ${distMoon.toFixed(3)}</span>`,
+        `<span><strong>d\u2091\u2098:</strong> ${separation.toFixed(3)}</span>`,
+        `<span><strong>last:</strong> ${lastBurnLabel}</span>`,
+        `<span><strong>queued:</strong> ${pendingBurn ? (pendingBurn.executeAt - simTime).toFixed(2) : "none"}</span>`,
+        `<span><strong>Energy:</strong> ${energy.toFixed(6)}</span>`,
+      ].join("");
+    }
+
+    function stepSimulation() {
+      if (paused) return;
+
+      for (let i = 0; i < SUBSTEPS; i += 1) {
+        const stepDt = DT * timeRate;
+        if (pendingBurn && pendingBurn.executeAt > simTime && pendingBurn.executeAt < simTime + stepDt) {
+          const preDt = pendingBurn.executeAt - simTime;
+          if (preDt > 0) {
+            rk4Step(preDt);
+            simTime += preDt;
+          }
+          applyInstantBurn(pendingBurn.dx, pendingBurn.dy, pendingBurn.label);
+          pendingBurn = null;
+          const postDt = stepDt - preDt;
+          if (postDt > 0) {
+            rk4Step(postDt);
+            simTime += postDt;
+          }
+        } else {
+          if (pendingBurn && pendingBurn.executeAt <= simTime) {
+            applyInstantBurn(pendingBurn.dx, pendingBurn.dy, pendingBurn.label);
+            pendingBurn = null;
+          }
+          rk4Step(stepDt);
+          simTime += stepDt;
+        }
+        trail.push(cloneState(state));
+        if (trail.length > TRAIL_LIMIT) trail.shift();
+      }
+    }
+
+    function drawBurnArrow(drawCtx, drawCanvas, burnPoint, burnVector, inInertialFrame) {
+      const rotatingBurnPoint = inInertialFrame
+        ? burnPoint.satellite
+        : rotatingSnapshot(burnPoint).satellite;
+      const anchorWorld = rotatingBurnPoint;
+      const arrowVector = inInertialFrame
+        ? burnVector
+        : rotateVector(burnVector.x, burnVector.y, -rotatingFrameAngle(burnPoint));
+      const center = inInertialFrame ? inertialCenter : rotatingCenter;
+      const anchor = projectToScreen(drawCanvas, anchorWorld.x, anchorWorld.y, center);
+      const tip = {
+        x: anchor.x + arrowVector.x * maneuverDv * 24,
+        y: anchor.y - arrowVector.y * maneuverDv * 24,
+      };
+
+      drawCtx.beginPath();
+      drawCtx.moveTo(anchor.x, anchor.y);
+      drawCtx.lineTo(tip.x, tip.y);
+      drawCtx.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      drawCtx.lineWidth = 1.6;
+      drawCtx.stroke();
+    }
+
+    function renderRotating(previewState) {
+      const rotatingState = rotatingSnapshot(state);
+      updatePotentialTexture(rotatingState, state);
+      drawBackground(ctx, canvas, true);
+      drawOrbitGuide();
+
+      if (previewState) {
+        const isPaused = paused;
+        drawPath(
+          ctx,
+          canvas,
+          previewState.coastPath,
+          (point) => rotatingSnapshot(point).satellite,
+          isPaused ? "rgba(120, 200, 255, 0.34)" : "rgba(150, 220, 255, 0.34)",
+          isPaused ? 1.4 : 1.0,
+          isPaused ? [6, 6] : [3, 5],
+          rotatingCenter
+        );
+
+        if (isPaused) {
+          drawPath(
+            ctx,
+            canvas,
+            previewState.preview.postBurnPath,
+            (point) => rotatingSnapshot(point).satellite,
+            "rgba(255, 245, 180, 0.95)",
+            2,
+            [],
+            rotatingCenter
+          );
+          const burnPointWorld = rotatingSnapshot(previewState.preview.burnPoint).satellite;
+          const burnPoint = projectToScreen(canvas, burnPointWorld.x, burnPointWorld.y, rotatingCenter);
+          ctx.beginPath();
+          ctx.arc(burnPoint.x, burnPoint.y, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 245, 180, 0.95)";
+          ctx.fill();
+        }
+
+        if (isPaused) {
+          const burnState = burnDelay <= 1e-9 ? state : propagateState(state, burnDelay, PREDICTION_DT);
+          const burnVector = maneuverVector(selectedManeuverMode, burnState);
+          if (burnVector) {
+            drawBurnArrow(ctx, canvas, previewState.preview.burnPoint, burnVector, false);
+          }
+        }
+      }
+
+      drawLagrangePoints(ctx, canvas, rotatingState, state);
+      drawTrail(ctx, canvas, (point) => rotatingSnapshot(point).satellite, rotatingCenter);
+      drawBody(ctx, canvas, rotatingState.earth, 18, "#57a8ff", "Earth", rotatingCenter);
+      drawBody(ctx, canvas, rotatingState.moon, 8, "#cfd7e3", "Moon", rotatingCenter);
+      drawSatellite(ctx, canvas, rotatingState.satellite, rotatingCenter);
+    }
+
+    function renderInertial(previewState) {
+      drawBackground(inertialCtx, inertialCanvas, false);
+
+      if (previewState) {
+        const isPaused = paused;
+        drawPath(
+          inertialCtx,
+          inertialCanvas,
+          previewState.coastPath,
+          (point) => point.satellite,
+          isPaused ? "rgba(120, 200, 255, 0.34)" : "rgba(150, 220, 255, 0.34)",
+          isPaused ? 1.4 : 1.0,
+          isPaused ? [6, 6] : [3, 5],
+          inertialCenter
+        );
+
+        if (isPaused) {
+          drawPath(
+            inertialCtx,
+            inertialCanvas,
+            previewState.preview.postBurnPath,
+            (point) => point.satellite,
+            "rgba(255, 245, 180, 0.95)",
+            2,
+            [],
+            inertialCenter
+          );
+          const burnPointWorld = previewState.preview.burnPoint.satellite;
+          const burnPoint = projectToScreen(inertialCanvas, burnPointWorld.x, burnPointWorld.y, inertialCenter);
+          inertialCtx.beginPath();
+          inertialCtx.arc(burnPoint.x, burnPoint.y, 3.5, 0, Math.PI * 2);
+          inertialCtx.fillStyle = "rgba(255, 245, 180, 0.95)";
+          inertialCtx.fill();
+        }
+
+        if (isPaused) {
+          const burnState = burnDelay <= 1e-9 ? state : propagateState(state, burnDelay, PREDICTION_DT);
+          const burnVector = maneuverVector(selectedManeuverMode, burnState);
+          if (burnVector) {
+            drawBurnArrow(inertialCtx, inertialCanvas, previewState.preview.burnPoint, burnVector, true);
+          }
+        }
+      }
+
+      drawTrail(inertialCtx, inertialCanvas, (point) => point.satellite, inertialCenter);
+      const primaries = inertialPrimaryPositions(state);
+      drawBody(inertialCtx, inertialCanvas, primaries.earth, 18, "#57a8ff", "Earth", inertialCenter);
+      drawBody(inertialCtx, inertialCanvas, primaries.moon, 8, "#cfd7e3", "Moon", inertialCenter);
+      drawSatellite(inertialCtx, inertialCanvas, state.satellite, inertialCenter);
+    }
+
+    function render() {
+      resizeCanvasesIfNeeded();
+      const previewState = previewData();
+      renderRotating(previewState);
+      renderInertial(previewState);
+      updateReadout();
+    }
+
+    function frame() {
+      stepSimulation();
+      render();
+      requestAnimationFrame(frame);
+    }
+
+    function setPaused(nextValue) {
+      paused = nextValue;
+      pauseBtn.textContent = paused ? "Resume" : "Pause";
+    }
+
+    pauseBtn.addEventListener("click", () => setPaused(!paused));
+    resetBtn.addEventListener("click", reset);
+    timeRateSlider.addEventListener("input", () => setTimeRate(Number(timeRateSlider.value)));
+    maneuverSlider.addEventListener("input", () => setManeuverDv(Number(maneuverSlider.value)));
+    burnDelaySlider.addEventListener("input", () => setBurnDelay(Number(burnDelaySlider.value)));
+    timeRateMinInput.addEventListener("change", () => updateSliderRange("timeRate", "min", timeRateMinInput.value));
+    timeRateMaxInput.addEventListener("change", () => updateSliderRange("timeRate", "max", timeRateMaxInput.value));
+    maneuverMinInput.addEventListener("change", () => updateSliderRange("maneuver", "min", maneuverMinInput.value));
+    maneuverMaxInput.addEventListener("change", () => updateSliderRange("maneuver", "max", maneuverMaxInput.value));
+    burnDelayMinInput.addEventListener("change", () => updateSliderRange("burnDelay", "min", burnDelayMinInput.value));
+    burnDelayMaxInput.addEventListener("change", () => updateSliderRange("burnDelay", "max", burnDelayMaxInput.value));
+    burnDelayInput.addEventListener("input", () => {
+      const nextValue = Number(burnDelayInput.value);
+      if (Number.isFinite(nextValue)) {
+        setBurnDelay(nextValue, { preserveInput: true });
+      }
+    });
+    burnDelayInput.addEventListener("change", () => setBurnDelay(Number(burnDelayInput.value)));
+    burnDelayInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        burnDelayInput.blur();
+      }
+    });
+    window.addEventListener("keydown", (event) => {
+      if (event.code === "Space" && event.target === document.body) {
+        event.preventDefault();
+        setPaused(!paused);
+      }
+    });
+    previewTimeSlider.addEventListener("input", () => setPreviewTime(Number(previewTimeSlider.value)));
+    previewTimeMinInput.addEventListener("change", () => updateSliderRange("previewTime", "min", previewTimeMinInput.value));
+    previewTimeMaxInput.addEventListener("change", () => updateSliderRange("previewTime", "max", previewTimeMaxInput.value));
+    progradeBtn.addEventListener("click", () => selectManeuver("prograde"));
+    retrogradeBtn.addEventListener("click", () => selectManeuver("retrograde"));
+    radialOutBtn.addEventListener("click", () => selectManeuver("radialOut"));
+    radialInBtn.addEventListener("click", () => selectManeuver("radialIn"));
+    applyBurnBtn.addEventListener("click", applySelectedManeuver);
+    window.addEventListener("resize", render);
+    canvas.addEventListener("wheel", handleViewWheelZoom, { passive: false });
+    inertialCanvas.addEventListener("wheel", handleViewWheelZoom, { passive: false });
+    enableCanvasPan(canvas);
+    enableCanvasPan(inertialCanvas);
+
+    enableHorizontalSplitter(sidebarSplitter, (clientX) => {
+      const workspaceRect = workspace.getBoundingClientRect();
+      const nextWidth = clientX - workspaceRect.left;
+      setSidebarWidth(nextWidth);
+    });
+
+    enableHorizontalSplitter(viewsSplitter, (clientX) => {
+      const viewsRect = views.getBoundingClientRect();
+      const splitterRect = viewsSplitter.getBoundingClientRect();
+      const totalGapWidth = 12;
+      const availableWidth = viewsRect.width - splitterRect.width - totalGapWidth;
+      if (availableWidth <= 520) return;
+
+      const leftWidth = clientX - viewsRect.left;
+      setLeftViewWidth(leftWidth);
+    });
+
+    configureSliders();
+    reset();
+    syncTimeRateUI();
+    syncManeuverUI();
+    syncPreviewTimeUI();
+    syncBurnDelayUI();
+    render();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
