@@ -17,7 +17,7 @@
       --sat: #ffd166;
       --trail: rgba(255, 209, 102, 0.42);
       --accent: #7af0c0;
-      --sidebar-width: 360px;
+      --sidebar-width: 430px;
       --left-view-width: 50%;
     }
 
@@ -45,7 +45,7 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: minmax(320px, var(--sidebar-width)) 6px minmax(0, 1fr);
+      grid-template-columns: minmax(380px, var(--sidebar-width)) 6px minmax(0, 1fr);
       column-gap: 6px;
       align-items: stretch;
       height: 100%;
@@ -111,7 +111,7 @@
 
     .control-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 12px;
     }
 
@@ -150,9 +150,17 @@
 
     .slider-range-row {
       display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) 72px;
+      grid-template-columns: 72px 34px minmax(0, 1fr) 34px 72px;
       gap: 8px;
       align-items: center;
+    }
+
+    .slider-nudge {
+      border-radius: 10px;
+      padding: 8px 0;
+      background: rgba(255, 255, 255, 0.07);
+      font-size: 1rem;
+      line-height: 1;
     }
 
     .value-entry {
@@ -353,7 +361,9 @@
           </div>
           <div class="slider-range-row">
             <input id="timeRateMinInput" class="value-entry" type="number">
+            <button id="timeRateDecrementBtn" class="slider-nudge" type="button" aria-label="Decrease time rate">-</button>
             <input id="timeRateSlider" type="range">
+            <button id="timeRateIncrementBtn" class="slider-nudge" type="button" aria-label="Increase time rate">+</button>
             <input id="timeRateMaxInput" class="value-entry" type="number">
           </div>
         </div>
@@ -364,8 +374,23 @@
           </div>
           <div class="slider-range-row">
             <input id="maneuverMinInput" class="value-entry" type="number">
+            <button id="maneuverDecrementBtn" class="slider-nudge" type="button" aria-label="Decrease maneuver delta-v">-</button>
             <input id="maneuverSlider" type="range">
+            <button id="maneuverIncrementBtn" class="slider-nudge" type="button" aria-label="Increase maneuver delta-v">+</button>
             <input id="maneuverMaxInput" class="value-entry" type="number">
+          </div>
+        </div>
+        <div class="control-card">
+          <div class="control-head">
+            <span class="control-label">Maneuver Angle</span>
+            <span class="control-value" id="maneuverAngleValue">0.0°</span>
+          </div>
+          <div class="slider-range-row">
+            <input id="maneuverAngleMinInput" class="value-entry" type="number">
+            <button id="maneuverAngleDecrementBtn" class="slider-nudge" type="button" aria-label="Decrease maneuver angle">-</button>
+            <input id="maneuverAngleSlider" type="range">
+            <button id="maneuverAngleIncrementBtn" class="slider-nudge" type="button" aria-label="Increase maneuver angle">+</button>
+            <input id="maneuverAngleMaxInput" class="value-entry" type="number">
           </div>
         </div>
         <div class="control-card">
@@ -375,10 +400,11 @@
           </div>
           <div class="slider-range-row">
             <input id="burnDelayMinInput" class="value-entry" type="number">
+            <button id="burnDelayDecrementBtn" class="slider-nudge" type="button" aria-label="Decrease burn delay">-</button>
             <input id="burnDelaySlider" type="range">
+            <button id="burnDelayIncrementBtn" class="slider-nudge" type="button" aria-label="Increase burn delay">+</button>
             <input id="burnDelayMaxInput" class="value-entry" type="number">
           </div>
-          <input id="burnDelayInput" class="value-entry" type="number" min="0" step="0.001" value="0.000">
         </div>
         <div class="control-card">
           <div class="control-head">
@@ -387,7 +413,9 @@
           </div>
           <div class="slider-range-row">
             <input id="previewTimeMinInput" class="value-entry" type="number">
+            <button id="previewTimeDecrementBtn" class="slider-nudge" type="button" aria-label="Decrease preview time">-</button>
             <input id="previewTimeSlider" type="range">
+            <button id="previewTimeIncrementBtn" class="slider-nudge" type="button" aria-label="Increase preview time">+</button>
             <input id="previewTimeMaxInput" class="value-entry" type="number">
           </div>
         </div>
@@ -396,10 +424,6 @@
       <div class="buttons">
         <button id="pauseBtn" type="button">Pause</button>
         <button id="resetBtn" type="button">Reset</button>
-        <button id="progradeBtn" type="button">Prograde</button>
-        <button id="retrogradeBtn" type="button">Retrograde</button>
-        <button id="radialOutBtn" type="button">Radial Out</button>
-        <button id="radialInBtn" type="button">Radial In</button>
         <button id="applyBurnBtn" type="button">Apply Burn</button>
       </div>
     </section>
@@ -441,26 +465,35 @@
     const pauseBtn = document.getElementById("pauseBtn");
     const resetBtn = document.getElementById("resetBtn");
     const timeRateSlider = document.getElementById("timeRateSlider");
+    const timeRateDecrementBtn = document.getElementById("timeRateDecrementBtn");
+    const timeRateIncrementBtn = document.getElementById("timeRateIncrementBtn");
     const timeRateMinInput = document.getElementById("timeRateMinInput");
     const timeRateMaxInput = document.getElementById("timeRateMaxInput");
     const timeRateValue = document.getElementById("timeRateValue");
     const maneuverSlider = document.getElementById("maneuverSlider");
+    const maneuverDecrementBtn = document.getElementById("maneuverDecrementBtn");
+    const maneuverIncrementBtn = document.getElementById("maneuverIncrementBtn");
     const maneuverMinInput = document.getElementById("maneuverMinInput");
     const maneuverMaxInput = document.getElementById("maneuverMaxInput");
     const maneuverValue = document.getElementById("maneuverValue");
+    const maneuverAngleSlider = document.getElementById("maneuverAngleSlider");
+    const maneuverAngleDecrementBtn = document.getElementById("maneuverAngleDecrementBtn");
+    const maneuverAngleIncrementBtn = document.getElementById("maneuverAngleIncrementBtn");
+    const maneuverAngleMinInput = document.getElementById("maneuverAngleMinInput");
+    const maneuverAngleMaxInput = document.getElementById("maneuverAngleMaxInput");
+    const maneuverAngleValue = document.getElementById("maneuverAngleValue");
     const burnDelaySlider = document.getElementById("burnDelaySlider");
+    const burnDelayDecrementBtn = document.getElementById("burnDelayDecrementBtn");
+    const burnDelayIncrementBtn = document.getElementById("burnDelayIncrementBtn");
     const burnDelayMinInput = document.getElementById("burnDelayMinInput");
     const burnDelayMaxInput = document.getElementById("burnDelayMaxInput");
     const burnDelayValue = document.getElementById("burnDelayValue");
-    const burnDelayInput = document.getElementById("burnDelayInput");
     const previewTimeSlider = document.getElementById("previewTimeSlider");
+    const previewTimeDecrementBtn = document.getElementById("previewTimeDecrementBtn");
+    const previewTimeIncrementBtn = document.getElementById("previewTimeIncrementBtn");
     const previewTimeMinInput = document.getElementById("previewTimeMinInput");
     const previewTimeMaxInput = document.getElementById("previewTimeMaxInput");
     const previewTimeValue = document.getElementById("previewTimeValue");
-    const progradeBtn = document.getElementById("progradeBtn");
-    const retrogradeBtn = document.getElementById("retrogradeBtn");
-    const radialOutBtn = document.getElementById("radialOutBtn");
-    const radialInBtn = document.getElementById("radialInBtn");
     const applyBurnBtn = document.getElementById("applyBurnBtn");
 
     const MU = 0.0121505856;
@@ -484,6 +517,9 @@
     const MIN_MANEUVER_DV = 0.01;
     const MAX_MANEUVER_DV = 1;
     const DEFAULT_MANEUVER_DV = 0.4;
+    const MIN_MANEUVER_ANGLE = -180;
+    const MAX_MANEUVER_ANGLE = 180;
+    const DEFAULT_MANEUVER_ANGLE = 0;
     const MIN_BURN_DELAY = 0;
     const MAX_BURN_DELAY = 1;
     const DEFAULT_BURN_DELAY = 0;
@@ -494,12 +530,16 @@
     const POTENTIAL_TEXTURE_WIDTH = 180;
     const TIME_RATE_DRAG_STEP = 0.02;
     const MANEUVER_DRAG_STEP = 0.002;
+    const MANEUVER_ANGLE_DRAG_STEP = 1;
     const BURN_DELAY_DRAG_STEP = 0.02;
     const PREVIEW_TIME_DRAG_STEP = 0.1;
     const ZOOM_DRAG_STEP = 2;
+    const SLIDER_POINTS = 300;
     const sliderConfigs = {
       timeRate: {
         slider: timeRateSlider,
+        decrementBtn: timeRateDecrementBtn,
+        incrementBtn: timeRateIncrementBtn,
         minInput: timeRateMinInput,
         maxInput: timeRateMaxInput,
         min: MIN_TIME_RATE,
@@ -509,6 +549,8 @@
       },
       maneuver: {
         slider: maneuverSlider,
+        decrementBtn: maneuverDecrementBtn,
+        incrementBtn: maneuverIncrementBtn,
         minInput: maneuverMinInput,
         maxInput: maneuverMaxInput,
         min: MIN_MANEUVER_DV,
@@ -516,8 +558,21 @@
         step: MANEUVER_DRAG_STEP,
         decimals: 3,
       },
+      maneuverAngle: {
+        slider: maneuverAngleSlider,
+        decrementBtn: maneuverAngleDecrementBtn,
+        incrementBtn: maneuverAngleIncrementBtn,
+        minInput: maneuverAngleMinInput,
+        maxInput: maneuverAngleMaxInput,
+        min: MIN_MANEUVER_ANGLE,
+        max: MAX_MANEUVER_ANGLE,
+        step: MANEUVER_ANGLE_DRAG_STEP,
+        decimals: 1,
+      },
       burnDelay: {
         slider: burnDelaySlider,
+        decrementBtn: burnDelayDecrementBtn,
+        incrementBtn: burnDelayIncrementBtn,
         minInput: burnDelayMinInput,
         maxInput: burnDelayMaxInput,
         min: MIN_BURN_DELAY,
@@ -527,6 +582,8 @@
       },
       previewTime: {
         slider: previewTimeSlider,
+        decrementBtn: previewTimeDecrementBtn,
+        incrementBtn: previewTimeIncrementBtn,
         minInput: previewTimeMinInput,
         maxInput: previewTimeMaxInput,
         min: MIN_PREVIEW_TIME,
@@ -542,6 +599,7 @@
     let simTime;
     let timeRate = DEFAULT_TIME_RATE;
     let maneuverDv = DEFAULT_MANEUVER_DV;
+    let maneuverAngle = DEFAULT_MANEUVER_ANGLE;
     let burnDelay = DEFAULT_BURN_DELAY;
     let previewTime = DEFAULT_PREVIEW_TIME;
     let scale = DEFAULT_SCALE;
@@ -550,7 +608,6 @@
     let potentialTexture = null;
     let potentialSignature = "";
     let lastBurnLabel = "none";
-    let selectedManeuverMode = "prograde";
     let pendingBurn = null;
 
     function initialState() {
@@ -586,18 +643,18 @@
       simTime = 0;
       paused = false;
       scale = DEFAULT_SCALE;
+      maneuverAngle = DEFAULT_MANEUVER_ANGLE;
       rotatingCenter = { ...ROTATING_VIEW_CENTER };
       inertialCenter = { ...SYSTEM_CENTER };
       potentialTexture = null;
       potentialSignature = "";
       lastBurnLabel = "none";
-      selectedManeuverMode = "prograde";
       pendingBurn = null;
       pauseBtn.textContent = "Pause";
     }
 
     function syncTimeRateUI() {
-      timeRateSlider.value = timeRate.toFixed(2);
+      timeRateSlider.value = String(sliderValueToPosition("timeRate", timeRate));
       timeRateValue.textContent = `${timeRate.toFixed(2)}x`;
     }
 
@@ -608,7 +665,7 @@
     }
 
     function syncManeuverUI() {
-      maneuverSlider.value = maneuverDv.toFixed(2);
+      maneuverSlider.value = String(sliderValueToPosition("maneuver", maneuverDv));
       maneuverValue.textContent = maneuverDv.toFixed(3);
     }
 
@@ -616,6 +673,17 @@
       const config = sliderConfigs.maneuver;
       maneuverDv = Math.min(config.max, Math.max(config.min, nextValue));
       syncManeuverUI();
+    }
+
+    function syncManeuverAngleUI() {
+      maneuverAngleSlider.value = String(sliderValueToPosition("maneuverAngle", maneuverAngle));
+      maneuverAngleValue.textContent = `${maneuverAngle.toFixed(1)}\u00b0`;
+    }
+
+    function setManeuverAngle(nextValue) {
+      const config = sliderConfigs.maneuverAngle;
+      maneuverAngle = Math.min(config.max, Math.max(config.min, nextValue));
+      syncManeuverAngleUI();
     }
 
     function effectiveBurnDelayMax() {
@@ -626,25 +694,18 @@
       return Math.min(sliderConfigs.burnDelay.min, effectiveBurnDelayMax());
     }
 
-    function syncBurnDelayUI(options = {}) {
-      const { preserveInput = false } = options;
-      burnDelaySlider.min = String(effectiveBurnDelayMin());
-      burnDelaySlider.max = String(effectiveBurnDelayMax());
-      burnDelaySlider.value = String(burnDelay);
+    function syncBurnDelayUI() {
+      burnDelaySlider.value = String(sliderValueToPosition("burnDelay", burnDelay));
       burnDelayValue.textContent = burnDelay.toFixed(2);
-      if (!preserveInput) {
-        burnDelayInput.value = burnDelay.toFixed(3);
-      }
     }
 
-    function setBurnDelay(nextValue, options = {}) {
-      const { preserveInput = false } = options;
+    function setBurnDelay(nextValue) {
       burnDelay = Math.min(effectiveBurnDelayMax(), Math.max(effectiveBurnDelayMin(), nextValue));
-      syncBurnDelayUI({ preserveInput });
+      syncBurnDelayUI();
     }
 
     function syncPreviewTimeUI() {
-      previewTimeSlider.value = String(previewTime);
+      previewTimeSlider.value = String(sliderValueToPosition("previewTime", previewTime));
       previewTimeValue.textContent = previewTime.toFixed(2);
     }
 
@@ -655,7 +716,6 @@
         burnDelay = effectiveBurnDelayMax();
       }
       syncPreviewTimeUI();
-      burnDelayInput.max = String(effectiveBurnDelayMax());
       syncBurnDelayUI();
     }
 
@@ -667,11 +727,44 @@
       return Number(value).toFixed(config.decimals);
     }
 
+    function sliderBounds(configKey) {
+      if (configKey === "burnDelay") {
+        return {
+          min: effectiveBurnDelayMin(),
+          max: effectiveBurnDelayMax(),
+        };
+      }
+
+      const config = sliderConfigs[configKey];
+      return { min: config.min, max: config.max };
+    }
+
+    function sliderValueToPosition(configKey, value) {
+      const { min, max } = sliderBounds(configKey);
+      const span = max - min;
+      if (span <= 1e-9) return 0;
+      const clamped = Math.min(max, Math.max(min, value));
+      return Math.round(((clamped - min) / span) * SLIDER_POINTS);
+    }
+
+    function sliderPositionToValue(configKey, position) {
+      const { min, max } = sliderBounds(configKey);
+      const span = max - min;
+      if (span <= 1e-9) return min;
+      const clamped = Math.min(SLIDER_POINTS, Math.max(0, position));
+      return min + (clamped / SLIDER_POINTS) * span;
+    }
+
+    function sliderTickSize(configKey) {
+      const { min, max } = sliderBounds(configKey);
+      return Math.max(0, max - min) / SLIDER_POINTS;
+    }
+
     function applySliderBounds(configKey) {
       const config = sliderConfigs[configKey];
-      config.slider.min = String(config.min);
-      config.slider.max = String(config.max);
-      config.slider.step = String(config.step);
+      config.slider.min = "0";
+      config.slider.max = String(SLIDER_POINTS);
+      config.slider.step = "1";
       config.minInput.step = String(config.step);
       config.maxInput.step = String(config.step);
       config.minInput.value = formatRangeValue(config, config.min);
@@ -698,9 +791,9 @@
         setTimeRate(timeRate);
       } else if (configKey === "maneuver") {
         setManeuverDv(maneuverDv);
+      } else if (configKey === "maneuverAngle") {
+        setManeuverAngle(maneuverAngle);
       } else if (configKey === "burnDelay") {
-        burnDelayInput.min = String(effectiveBurnDelayMin());
-        burnDelayInput.max = String(effectiveBurnDelayMax());
         setBurnDelay(burnDelay);
       } else if (configKey === "previewTime") {
         setPreviewTime(previewTime);
@@ -710,11 +803,25 @@
     function configureSliders() {
       applySliderBounds("timeRate");
       applySliderBounds("maneuver");
+      applySliderBounds("maneuverAngle");
       applySliderBounds("burnDelay");
       applySliderBounds("previewTime");
-      burnDelayInput.min = String(effectiveBurnDelayMin());
-      burnDelayInput.max = String(effectiveBurnDelayMax());
-      burnDelayInput.step = "0.001";
+    }
+
+    function nudgeSlider(configKey, direction) {
+      const delta = direction * sliderTickSize(configKey);
+
+      if (configKey === "timeRate") {
+        setTimeRate(timeRate + delta);
+      } else if (configKey === "maneuver") {
+        setManeuverDv(maneuverDv + delta);
+      } else if (configKey === "maneuverAngle") {
+        setManeuverAngle(maneuverAngle + delta);
+      } else if (configKey === "burnDelay") {
+        setBurnDelay(burnDelay + delta);
+      } else if (configKey === "previewTime") {
+        setPreviewTime(previewTime + delta);
+      }
     }
 
     function nearestPrimaryInfo(sampleState = state) {
@@ -755,29 +862,31 @@
     function localBurnFrame(sampleState = state) {
       const primary = nearestPrimaryInfo(sampleState);
       const radial = unitVector(primary.dx, primary.dy, 1, 0);
-      const relativeVelocity = {
-        x: sampleState.satellite.vx - primary.primary.vx,
-        y: sampleState.satellite.vy - primary.primary.vy,
-      };
-      const velocity = unitVector(relativeVelocity.x, relativeVelocity.y, -radial.y, radial.x);
+      const velocity = unitVector(
+        sampleState.satellite.vx,
+        sampleState.satellite.vy,
+        -radial.y,
+        radial.x
+      );
       return { primary, radial, prograde: velocity };
     }
 
-    function maneuverVector(mode, sampleState = state) {
+    function normalizeAngleDegrees(angleDegrees) {
+      const wrapped = ((angleDegrees + 180) % 360 + 360) % 360 - 180;
+      if (wrapped === -180 && angleDegrees > 0) return 180;
+      return Object.is(wrapped, -0) ? 0 : wrapped;
+    }
+
+    function maneuverVector(angleDegrees, sampleState = state) {
       const frame = localBurnFrame(sampleState);
-      if (mode === "prograde") {
-        return { x: frame.prograde.x, y: frame.prograde.y, label: `prograde @ ${frame.primary.name}` };
-      }
-      if (mode === "retrograde") {
-        return { x: -frame.prograde.x, y: -frame.prograde.y, label: `retrograde @ ${frame.primary.name}` };
-      }
-      if (mode === "radialOut") {
-        return { x: frame.radial.x, y: frame.radial.y, label: `radial out @ ${frame.primary.name}` };
-      }
-      if (mode === "radialIn") {
-        return { x: -frame.radial.x, y: -frame.radial.y, label: `radial in @ ${frame.primary.name}` };
-      }
-      return null;
+      const normalizedAngle = normalizeAngleDegrees(angleDegrees);
+      const direction = rotateVector(frame.prograde.x, frame.prograde.y, (normalizedAngle * Math.PI) / 180);
+      const angleLabel = normalizedAngle.toFixed(1).replace(/\.0$/, "");
+      return {
+        x: direction.x,
+        y: direction.y,
+        label: `angle ${angleLabel}\u00b0`,
+      };
     }
 
     function applyInstantBurn(dx, dy, label) {
@@ -786,22 +895,16 @@
       lastBurnLabel = label;
     }
 
-    function selectManeuver(mode) {
-      selectedManeuverMode = mode;
-    }
-
     function applySelectedManeuver() {
       if (burnDelay <= 1e-9) {
-        const burn = maneuverVector(selectedManeuverMode, state);
-        if (!burn) return;
+        const burn = maneuverVector(maneuverAngle, state);
         applyInstantBurn(burn.x * maneuverDv, burn.y * maneuverDv, burn.label);
         pendingBurn = null;
         return;
       }
 
       const burnState = propagateState(state, burnDelay, PREDICTION_DT);
-      const burn = maneuverVector(selectedManeuverMode, burnState);
-      if (!burn) return;
+      const burn = maneuverVector(maneuverAngle, burnState);
 
       pendingBurn = {
         executeAt: simTime + burnDelay,
@@ -969,7 +1072,7 @@
       return simState;
     }
 
-    function predictTimedBurn(initialState, mode, delay, totalTime, dt, startTime = simTime) {
+    function predictTimedBurn(initialState, maneuverAngleValue, delay, totalTime, dt, startTime = simTime) {
       const clampedTotalTime = Math.max(0, totalTime);
       const clampedDelay = Math.min(clampedTotalTime, Math.max(0, delay));
       const preBurnPath = predictTrajectory(initialState, clampedDelay, dt, startTime);
@@ -984,14 +1087,7 @@
 
       const stateAtBurn = propagateState(initialState, clampedDelay, dt);
       const burnTime = startTime + clampedDelay;
-      const burn = maneuverVector(mode, stateAtBurn);
-      if (!burn) {
-        return {
-          preBurnPath,
-          postBurnPath: [],
-          burnPoint: cloneState(stateAtBurn),
-        };
-      }
+      const burn = maneuverVector(maneuverAngleValue, stateAtBurn);
       const burnedState = cloneState(stateAtBurn);
       burnedState.satellite.vx += burn.x * maneuverDv;
       burnedState.satellite.vy += burn.y * maneuverDv;
@@ -1037,7 +1133,7 @@
         coastPath: predictTrajectory(state, previewTime, PREDICTION_DT, simTime),
         preview: predictTimedBurn(
           state,
-          selectedManeuverMode,
+          maneuverAngle,
           burnDelay,
           previewTime,
           PREDICTION_DT,
@@ -1153,7 +1249,7 @@
       for (let j = 0; j < rows; j += 1) {
         for (let i = 0; i < cols; i += 1) {
           const x = minX + i * stepX;
-          const y = minY + j * stepY;
+          const y = maxY - j * stepY;
           const value = effectivePotentialAt(x, y, rotatingState, omega);
           values[j][i] = value;
 
@@ -1501,7 +1597,7 @@
         `<span><strong>burn in:</strong> ${burnDelay.toFixed(2)}</span>`,
         `<span><strong>preview:</strong> ${previewTime.toFixed(2)}</span>`,
         `<span><strong>zoom:</strong> ${(scale / BASE_SCALE).toFixed(2)}x</span>`,
-        `<span><strong>mode:</strong> ${selectedManeuverMode}</span>`,
+        `<span><strong>angle:</strong> ${maneuverAngle.toFixed(1)}\u00b0</span>`,
         `<span><strong>r\u2091:</strong> ${distEarth.toFixed(3)}</span>`,
         `<span><strong>r\u2098:</strong> ${distMoon.toFixed(3)}</span>`,
         `<span><strong>d\u2091\u2098:</strong> ${separation.toFixed(3)}</span>`,
@@ -1605,7 +1701,7 @@
 
         if (isPaused) {
           const burnState = burnDelay <= 1e-9 ? state : propagateState(state, burnDelay, PREDICTION_DT);
-          const burnVector = maneuverVector(selectedManeuverMode, burnState);
+          const burnVector = maneuverVector(maneuverAngle, burnState);
           if (burnVector) {
             drawBurnArrow(ctx, canvas, previewState.preview.burnPoint, burnVector, false);
           }
@@ -1656,7 +1752,7 @@
 
         if (isPaused) {
           const burnState = burnDelay <= 1e-9 ? state : propagateState(state, burnDelay, PREDICTION_DT);
-          const burnVector = maneuverVector(selectedManeuverMode, burnState);
+          const burnVector = maneuverVector(maneuverAngle, burnState);
           if (burnVector) {
             drawBurnArrow(inertialCtx, inertialCanvas, previewState.preview.burnPoint, burnVector, true);
           }
@@ -1691,40 +1787,47 @@
 
     pauseBtn.addEventListener("click", () => setPaused(!paused));
     resetBtn.addEventListener("click", reset);
-    timeRateSlider.addEventListener("input", () => setTimeRate(Number(timeRateSlider.value)));
-    maneuverSlider.addEventListener("input", () => setManeuverDv(Number(maneuverSlider.value)));
-    burnDelaySlider.addEventListener("input", () => setBurnDelay(Number(burnDelaySlider.value)));
+    timeRateSlider.addEventListener("input", () =>
+      setTimeRate(sliderPositionToValue("timeRate", Number(timeRateSlider.value)))
+    );
+    timeRateDecrementBtn.addEventListener("click", () => nudgeSlider("timeRate", -1));
+    timeRateIncrementBtn.addEventListener("click", () => nudgeSlider("timeRate", 1));
+    maneuverSlider.addEventListener("input", () =>
+      setManeuverDv(sliderPositionToValue("maneuver", Number(maneuverSlider.value)))
+    );
+    maneuverDecrementBtn.addEventListener("click", () => nudgeSlider("maneuver", -1));
+    maneuverIncrementBtn.addEventListener("click", () => nudgeSlider("maneuver", 1));
+    maneuverAngleSlider.addEventListener("input", () =>
+      setManeuverAngle(sliderPositionToValue("maneuverAngle", Number(maneuverAngleSlider.value)))
+    );
+    maneuverAngleDecrementBtn.addEventListener("click", () => nudgeSlider("maneuverAngle", -1));
+    maneuverAngleIncrementBtn.addEventListener("click", () => nudgeSlider("maneuverAngle", 1));
+    burnDelaySlider.addEventListener("input", () =>
+      setBurnDelay(sliderPositionToValue("burnDelay", Number(burnDelaySlider.value)))
+    );
+    burnDelayDecrementBtn.addEventListener("click", () => nudgeSlider("burnDelay", -1));
+    burnDelayIncrementBtn.addEventListener("click", () => nudgeSlider("burnDelay", 1));
     timeRateMinInput.addEventListener("change", () => updateSliderRange("timeRate", "min", timeRateMinInput.value));
     timeRateMaxInput.addEventListener("change", () => updateSliderRange("timeRate", "max", timeRateMaxInput.value));
     maneuverMinInput.addEventListener("change", () => updateSliderRange("maneuver", "min", maneuverMinInput.value));
     maneuverMaxInput.addEventListener("change", () => updateSliderRange("maneuver", "max", maneuverMaxInput.value));
+    maneuverAngleMinInput.addEventListener("change", () => updateSliderRange("maneuverAngle", "min", maneuverAngleMinInput.value));
+    maneuverAngleMaxInput.addEventListener("change", () => updateSliderRange("maneuverAngle", "max", maneuverAngleMaxInput.value));
     burnDelayMinInput.addEventListener("change", () => updateSliderRange("burnDelay", "min", burnDelayMinInput.value));
     burnDelayMaxInput.addEventListener("change", () => updateSliderRange("burnDelay", "max", burnDelayMaxInput.value));
-    burnDelayInput.addEventListener("input", () => {
-      const nextValue = Number(burnDelayInput.value);
-      if (Number.isFinite(nextValue)) {
-        setBurnDelay(nextValue, { preserveInput: true });
-      }
-    });
-    burnDelayInput.addEventListener("change", () => setBurnDelay(Number(burnDelayInput.value)));
-    burnDelayInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        burnDelayInput.blur();
-      }
-    });
     window.addEventListener("keydown", (event) => {
       if (event.code === "Space" && event.target === document.body) {
         event.preventDefault();
         setPaused(!paused);
       }
     });
-    previewTimeSlider.addEventListener("input", () => setPreviewTime(Number(previewTimeSlider.value)));
+    previewTimeSlider.addEventListener("input", () =>
+      setPreviewTime(sliderPositionToValue("previewTime", Number(previewTimeSlider.value)))
+    );
+    previewTimeDecrementBtn.addEventListener("click", () => nudgeSlider("previewTime", -1));
+    previewTimeIncrementBtn.addEventListener("click", () => nudgeSlider("previewTime", 1));
     previewTimeMinInput.addEventListener("change", () => updateSliderRange("previewTime", "min", previewTimeMinInput.value));
     previewTimeMaxInput.addEventListener("change", () => updateSliderRange("previewTime", "max", previewTimeMaxInput.value));
-    progradeBtn.addEventListener("click", () => selectManeuver("prograde"));
-    retrogradeBtn.addEventListener("click", () => selectManeuver("retrograde"));
-    radialOutBtn.addEventListener("click", () => selectManeuver("radialOut"));
-    radialInBtn.addEventListener("click", () => selectManeuver("radialIn"));
     applyBurnBtn.addEventListener("click", applySelectedManeuver);
     window.addEventListener("resize", render);
     canvas.addEventListener("wheel", handleViewWheelZoom, { passive: false });
@@ -1753,6 +1856,7 @@
     reset();
     syncTimeRateUI();
     syncManeuverUI();
+    syncManeuverAngleUI();
     syncPreviewTimeUI();
     syncBurnDelayUI();
     render();
